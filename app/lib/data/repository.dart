@@ -11,6 +11,7 @@ abstract class Repository {
   Future<void> requestTour(TourRequest req);
   Future<List<Booking>> myBookings();
   Future<List<Invoice>> myInvoices();
+  Future<Uri> payInvoice(String invoiceId);
   Future<List<ServiceRequest>> myRequests();
   Future<void> raiseRequest(String category, String title, String details);
   Future<AccountStatus> myAccountStatus();
@@ -114,10 +115,18 @@ class SupabaseRepository implements Repository {
   }
 
   @override
+  Future<Uri> payInvoice(String invoiceId) async {
+    final res = await _db.functions.invoke('payment-link', body: {'invoice_id': invoiceId});
+    final url = (res.data as Map)['link_url'] as String;
+    return Uri.parse(url);
+  }
+
+  @override
   Future<List<Invoice>> myInvoices() async {
     final rows = await _db.from('invoices').select().eq('profile_id', _uid!).order('issue_date', ascending: false);
     return rows
         .map((r) => Invoice(
+              id: r['id'] as String,
               number: r['number'] as String,
               period: '${r['period_start'] ?? r['issue_date']}',
               total: (r['total'] as num).toDouble(),
@@ -212,10 +221,13 @@ class DemoRepository implements Repository {
   Future<List<Invoice>> myInvoices() async {
     final now = DateTime.now();
     return [
-      Invoice(number: 'JAG/${now.year}/000042', period: 'This month', total: 0, dueDate: DateTime(now.year, now.month, 7), status: 'issued'),
-      Invoice(number: 'JAG/${now.year}/000031', period: 'Last month', total: 0, dueDate: DateTime(now.year, now.month - 1, 7), status: 'paid'),
+      Invoice(id: 'demo-42', number: 'JAG/${now.year}/000042', period: 'This month', total: 0, dueDate: DateTime(now.year, now.month, 7), status: 'issued'),
+      Invoice(id: 'demo-31', number: 'JAG/${now.year}/000031', period: 'Last month', total: 0, dueDate: DateTime(now.year, now.month - 1, 7), status: 'paid'),
     ];
   }
+
+  @override
+  Future<Uri> payInvoice(String invoiceId) => throw UnsupportedError('Payments need the live backend');
 
   @override
   Future<List<ServiceRequest>> myRequests() async => List.unmodifiable(_requests);

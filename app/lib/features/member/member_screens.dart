@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/providers.dart';
+import '../../data/models.dart';
 import '../../widgets/common.dart';
 
 class BookingsScreen extends ConsumerWidget {
@@ -68,7 +70,7 @@ class InvoicesScreen extends ConsumerWidget {
                   Text(inr.format(due), style: t.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: t.colorScheme.onPrimaryContainer)),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: due > 0 ? () {} : null,
+                    onPressed: due > 0 ? () => _payNext(context, ref, list) : null,
                     icon: const Icon(Icons.qr_code_2),
                     label: const Text('Pay with UPI'),
                   ),
@@ -223,5 +225,18 @@ class _AreaSwitcher extends ConsumerWidget {
         context.go(switch (s.first) { AppArea.member => '/', AppArea.admin => '/admin', AppArea.partner => '/partner' });
       },
     );
+  }
+}
+
+Future<void> _payNext(BuildContext context, WidgetRef ref, List<Invoice> list) async {
+  final open = list.where((i) => i.status != 'paid' && i.id.isNotEmpty).toList();
+  if (open.isEmpty) return;
+  try {
+    final url = await ref.read(repositoryProvider).payInvoice(open.first.id);
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment is not available right now. Please try again.')));
+    }
   }
 }
