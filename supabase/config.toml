@@ -1,2 +1,5 @@
 [functions.payment-webhook]
 verify_jwt = false
+
+[functions.esign-webhook]
+verify_jwt = false
