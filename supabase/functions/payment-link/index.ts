@@ -1,0 +1,65 @@
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+
+  const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
+  });
+  const { data: user, error: userErr } = await db.auth.getUser();
+  if (userErr || !user.user) return json({ error: "sign in required" }, 401);
+
+  const { invoice_id } = await req.json().catch(() => ({}));
+  if (typeof invoice_id !== "string") return json({ error: "invoice_id required" }, 400);
+
+  const { data: inv } = await db
+    .from("invoices")
+    .select("id, number, total, amount_paid, profile_id")
+    .eq("id", invoice_id)
+    .maybeSingle();
+  if (!inv) return json({ error: "invoice not found" }, 404);
+
+  const due = Number(inv.total) - Number(inv.amount_paid);
+  if (!(due > 0)) return json({ error: "nothing due" }, 400);
+
+  const { data: profile } = await db
+    .from("profiles")
+    .select("full_name, phone, email")
+    .eq("id", inv.profile_id)
+    .single();
+  if (!profile?.phone) return json({ error: "add a phone number to your profile first" }, 400);
+
+  const base = Deno.env.get("CASHFREE_ENV") === "production"
+    ? "https://api.cashfree.com/pg"
+    : "https://sandbox.cashfree.com/pg";
+  const linkId = `inv${inv.id.replace(/-/g, "").slice(0, 24)}${Date.now().toString(36)}`;
+
+  const res = await fetch(`${base}/links`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-version": "2026-01-01",
+      "x-client-id": Deno.env.get("CASHFREE_CLIENT_ID")!,
+      "x-client-secret": Deno.env.get("CASHFREE_CLIENT_SECRET")!,
+    },
+    body: JSON.stringify({
+      link_id: linkId,
+      link_amount: due,
+      link_currency: "INR",
+      link_purpose: `JAAAGA invoice ${inv.number}`,
+      customer_details: {
+        customer_name: profile.full_name ?? "JAAAGA member",
+        customer_phone: profile.phone,
+        customer_email: profile.email ?? undefined,
+      },
+      link_notes: { invoice_id: inv.id, profile_id: inv.profile_id },
+      link_notify: { send_sms: false, send_email: false },
+    }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.link_url) return json({ error: "payment link failed" }, 502);
+  return json({ link_url: out.link_url });
+});

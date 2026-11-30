@@ -101,6 +101,7 @@ class Booking {
 
 class Invoice {
   const Invoice({
+    this.id = '',
     required this.number,
     required this.period,
     required this.total,
@@ -108,6 +109,7 @@ class Invoice {
     required this.status,
   });
 
+  final String id;
   final String number;
   final String period;
   final double total;
