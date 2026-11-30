@@ -6,5 +6,5 @@ values ('agreements', 'agreements', false)
 on conflict (id) do nothing;
 
 create policy "staff manage agreement pdfs" on storage.objects for all
-  using (bucket_id = 'agreements' and is_hq())
-  with check (bucket_id = 'agreements' and is_hq());
+  using (bucket_id = 'agreements' and exists (select 1 from role_grants g where g.user_id = auth.uid() and g.role <> 'member'))
+  with check (bucket_id = 'agreements' and exists (select 1 from role_grants g where g.user_id = auth.uid() and g.role <> 'member'));
