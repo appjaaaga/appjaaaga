@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -67,6 +70,18 @@ class AgreementsScreen extends ConsumerWidget {
                                       ref.invalidate(staffAgreementsProvider);
                                     },
                               child: Text(a.emailSentAt == null ? 'Mark emailed' : 'Emailed ${fmt.format(a.emailSentAt!)}'),
+                            ),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.attach_file, size: 18),
+                              label: const Text('Add annexure'),
+                              onPressed: () async {
+                                final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+                                if (picked.isEmpty) return;
+                                final file = picked.first;
+                                final Uint8List bytes = await file.readAsBytes();
+                                await ref.read(repositoryProvider).uploadAnnexure(a.id, file.name, bytes);
+                                ref.invalidate(staffAgreementsProvider);
+                              },
                             ),
                             OutlinedButton(
                               onPressed: a.hardCopyGivenAt != null
