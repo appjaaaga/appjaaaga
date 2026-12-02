@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models.dart';
@@ -22,6 +24,7 @@ abstract class Repository {
   Future<void> markHardCopyGiven(String agreementId);
   Future<List<KycItem>> pendingKyc();
   Future<void> verifyKyc(String kycId);
+  Future<void> uploadAnnexure(String agreementId, String fileName, Uint8List bytes);
 }
 
 class SupabaseRepository implements Repository {
@@ -222,6 +225,15 @@ class SupabaseRepository implements Repository {
       'verified_by': _uid,
     }).eq('id', kycId);
   }
+
+  @override
+  Future<void> uploadAnnexure(String agreementId, String fileName, Uint8List bytes) async {
+    final path = 'annexures/$agreementId/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    await _db.storage.from('agreements').uploadBinary(path, bytes);
+    final row = await _db.from('agreements').select('annexure_paths').eq('id', agreementId).single();
+    final current = (row['annexure_paths'] as List?)?.cast<String>() ?? <String>[];
+    await _db.from('agreements').update({'annexure_paths': [...current, path]}).eq('id', agreementId);
+  }
 }
 
 /// Sample data so every screen can be designed and tested before real
@@ -325,4 +337,12 @@ class DemoRepository implements Repository {
 
   @override
   Future<void> verifyKyc(String kycId) async => _kyc.remove(kycId);
+
+  @override
+  Future<void> uploadAnnexure(String agreementId, String fileName, Uint8List bytes) async {
+    final a = _agreements[agreementId];
+    if (a != null) {
+      _agreements[agreementId] = StaffAgreement(id: a.id, memberName: a.memberName, status: a.status, monthlyFee: a.monthlyFee, emailSentAt: a.emailSentAt, hardCopyGivenAt: a.hardCopyGivenAt, annexureCount: a.annexureCount + 1);
+    }
+  }
 }

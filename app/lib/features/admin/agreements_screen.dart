@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -6,6 +9,9 @@ import '../../core/providers.dart';
 
 /// Staff desk for the manual agreement process: check KYC, mark the agreement
 /// as emailed, and mark when the hard copy was handed over.
+/// Supabase Free plan allows 50 MB per file; we keep annexures well below that.
+const int maxAnnexureBytes = 10 * 1024 * 1024;
+
 class AgreementsScreen extends ConsumerWidget {
   const AgreementsScreen({super.key});
 
@@ -67,6 +73,24 @@ class AgreementsScreen extends ConsumerWidget {
                                       ref.invalidate(staffAgreementsProvider);
                                     },
                               child: Text(a.emailSentAt == null ? 'Mark emailed' : 'Emailed ${fmt.format(a.emailSentAt!)}'),
+                            ),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.attach_file, size: 18),
+                              label: const Text('Add annexure'),
+                              onPressed: () async {
+                                final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
+                                if (picked.isEmpty) return;
+                                final file = picked.first;
+                                final Uint8List bytes = await file.readAsBytes();
+                                if (bytes.length > maxAnnexureBytes) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File is larger than 10 MB. Please upload a smaller scan.')));
+                                  }
+                                  return;
+                                }
+                                await ref.read(repositoryProvider).uploadAnnexure(a.id, file.name, bytes);
+                                ref.invalidate(staffAgreementsProvider);
+                              },
                             ),
                             OutlinedButton(
                               onPressed: a.hardCopyGivenAt != null
