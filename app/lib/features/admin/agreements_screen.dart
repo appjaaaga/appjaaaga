@@ -9,6 +9,9 @@ import '../../core/providers.dart';
 
 /// Staff desk for the manual agreement process: check KYC, mark the agreement
 /// as emailed, and mark when the hard copy was handed over.
+/// Supabase Free plan allows 50 MB per file; we keep annexures well below that.
+const int maxAnnexureBytes = 10 * 1024 * 1024;
+
 class AgreementsScreen extends ConsumerWidget {
   const AgreementsScreen({super.key});
 
@@ -78,6 +81,12 @@ class AgreementsScreen extends ConsumerWidget {
                                 final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
                                 if (picked.isEmpty) return;
                                 final file = picked.first;
+                                if (file.size > maxAnnexureBytes) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File is larger than 10 MB. Please upload a smaller scan.')));
+                                  }
+                                  return;
+                                }
                                 final Uint8List bytes = await file.readAsBytes();
                                 await ref.read(repositoryProvider).uploadAnnexure(a.id, file.name, bytes);
                                 ref.invalidate(staffAgreementsProvider);
