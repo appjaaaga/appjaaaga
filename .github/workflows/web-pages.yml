@@ -27,7 +27,9 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build web --release --base-href /appjaaaga/
+          flutter build web --release --base-href /appjaaaga/ \
+            --dart-define=SUPABASE_URL=https://ifwykohbugixcszkhurq.supabase.co \
+            --dart-define=SUPABASE_ANON_KEY=sb_publishable_5fTMI_cbN_Al0sKOd2P0kQ_ltGYxkY-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/build/web
