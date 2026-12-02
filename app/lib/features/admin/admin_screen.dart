@@ -54,7 +54,7 @@ class AdminScreen extends ConsumerWidget {
             _ManageChip(Icons.apartment_outlined, 'Centres and spaces'),
             _ManageChip(Icons.sell_outlined, 'Pricing and plans'),
             _ManageChip(Icons.people_outline, 'Leads (CRM)'),
-            _ManageChip(Icons.description_outlined, 'Agreements'),
+            _ManageChip(Icons.description_outlined, 'Agreements', route: '/admin/agreements'),
             _ManageChip(Icons.receipt_long_outlined, 'Billing rules'),
             _ManageChip(Icons.handshake_outlined, 'Partners'),
             _ManageChip(Icons.badge_outlined, 'Staff and roles'),
@@ -99,10 +99,13 @@ class _TodayItem extends StatelessWidget {
 }
 
 class _ManageChip extends StatelessWidget {
-  const _ManageChip(this.icon, this.label);
+  const _ManageChip(this.icon, this.label, {this.route});
+  final String? route;
   final IconData icon;
   final String label;
 
   @override
-  Widget build(BuildContext context) => ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: () {});
+  Widget build(BuildContext context) => ActionChip(avatar: Icon(icon, size: 18), label: Text(label), onPressed: () {
+        if (route != null) context.go(route!);
+      });
 }

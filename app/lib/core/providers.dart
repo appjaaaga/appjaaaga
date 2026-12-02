@@ -27,3 +27,5 @@ final bookingsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).m
 final invoicesProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myInvoices());
 final requestsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myRequests());
 final accountStatusProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myAccountStatus());
+final staffAgreementsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).staffAgreements());
+final pendingKycProvider = FutureProvider((ref) => ref.watch(repositoryProvider).pendingKyc());

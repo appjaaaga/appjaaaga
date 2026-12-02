@@ -145,3 +145,34 @@ class TourRequest {
   final int? teamSize;
   final SpaceKind? interest;
 }
+
+/// A member's agreement as the staff desk sees it: the manual process
+/// (email sent, hard copy handed over, annexures on file).
+class StaffAgreement {
+  const StaffAgreement({
+    required this.id,
+    required this.memberName,
+    required this.status,
+    required this.monthlyFee,
+    this.emailSentAt,
+    this.hardCopyGivenAt,
+    this.annexureCount = 0,
+  });
+
+  final String id;
+  final String memberName;
+  final String status; // draft, sent, signed, active, ...
+  final double monthlyFee;
+  final DateTime? emailSentAt;
+  final DateTime? hardCopyGivenAt;
+  final int annexureCount;
+}
+
+/// A KYC document waiting for a staff member to check it.
+class KycItem {
+  const KycItem({required this.id, required this.memberName, required this.docType});
+
+  final String id;
+  final String memberName;
+  final String docType; // pan, aadhaar, gst, coi, other
+}
