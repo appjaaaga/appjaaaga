@@ -15,6 +15,13 @@ abstract class Repository {
   Future<List<ServiceRequest>> myRequests();
   Future<void> raiseRequest(String category, String title, String details);
   Future<AccountStatus> myAccountStatus();
+
+  // Staff desk: manual agreement process and KYC checks.
+  Future<List<StaffAgreement>> staffAgreements();
+  Future<void> markAgreementEmailed(String agreementId);
+  Future<void> markHardCopyGiven(String agreementId);
+  Future<List<KycItem>> pendingKyc();
+  Future<void> verifyKyc(String kycId);
 }
 
 class SupabaseRepository implements Repository {
@@ -166,6 +173,55 @@ class SupabaseRepository implements Repository {
     final r = await _db.from('profiles').select('account_status').eq('id', _uid!).single();
     return AccountStatus.values.byName(r['account_status'] as String);
   }
+
+  @override
+  Future<List<StaffAgreement>> staffAgreements() async {
+    final rows = await _db
+        .from('agreements')
+        .select('id, status, monthly_fee, email_sent_at, hard_copy_given_at, annexure_paths, profiles(full_name)')
+        .order('created_at', ascending: false);
+    return rows
+        .map((r) => StaffAgreement(
+              id: r['id'] as String,
+              memberName: (r['profiles'] as Map?)?['full_name'] as String? ?? 'Member',
+              status: r['status'] as String,
+              monthlyFee: (r['monthly_fee'] as num).toDouble(),
+              emailSentAt: r['email_sent_at'] == null ? null : DateTime.parse(r['email_sent_at'] as String).toLocal(),
+              hardCopyGivenAt: r['hard_copy_given_at'] == null ? null : DateTime.parse(r['hard_copy_given_at'] as String).toLocal(),
+              annexureCount: (r['annexure_paths'] as List?)?.length ?? 0,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> markAgreementEmailed(String agreementId) async {
+    await _db.from('agreements').update({'email_sent_at': DateTime.now().toUtc().toIso8601String()}).eq('id', agreementId);
+  }
+
+  @override
+  Future<void> markHardCopyGiven(String agreementId) async {
+    await _db.from('agreements').update({'hard_copy_given_at': DateTime.now().toUtc().toIso8601String()}).eq('id', agreementId);
+  }
+
+  @override
+  Future<List<KycItem>> pendingKyc() async {
+    final rows = await _db.from('kyc_documents').select('id, doc_type, profiles(full_name)').isFilter('verified_at', null).order('created_at');
+    return rows
+        .map((r) => KycItem(
+              id: r['id'] as String,
+              memberName: (r['profiles'] as Map?)?['full_name'] as String? ?? 'Member',
+              docType: r['doc_type'] as String,
+            ))
+        .toList();
+  }
+
+  @override
+  Future<void> verifyKyc(String kycId) async {
+    await _db.from('kyc_documents').update({
+      'verified_at': DateTime.now().toUtc().toIso8601String(),
+      'verified_by': _uid,
+    }).eq('id', kycId);
+  }
 }
 
 /// Sample data so every screen can be designed and tested before real
@@ -239,4 +295,34 @@ class DemoRepository implements Repository {
 
   @override
   Future<AccountStatus> myAccountStatus() async => AccountStatus.active;
+
+  final _agreements = <String, StaffAgreement>{
+    'demo-a1': StaffAgreement(id: 'demo-a1', memberName: 'Sample Member A', status: 'draft', monthlyFee: 12000),
+    'demo-a2': StaffAgreement(id: 'demo-a2', memberName: 'Sample Member B', status: 'sent', monthlyFee: 8000, emailSentAt: DateTime(2026, 11, 28)),
+  };
+  final _kyc = <String, KycItem>{
+    'demo-k1': const KycItem(id: 'demo-k1', memberName: 'Sample Member A', docType: 'aadhaar'),
+    'demo-k2': const KycItem(id: 'demo-k2', memberName: 'Sample Member A', docType: 'pan'),
+  };
+
+  @override
+  Future<List<StaffAgreement>> staffAgreements() async => _agreements.values.toList();
+
+  @override
+  Future<void> markAgreementEmailed(String agreementId) async {
+    final a = _agreements[agreementId];
+    if (a != null) _agreements[agreementId] = StaffAgreement(id: a.id, memberName: a.memberName, status: a.status, monthlyFee: a.monthlyFee, emailSentAt: DateTime.now(), hardCopyGivenAt: a.hardCopyGivenAt, annexureCount: a.annexureCount);
+  }
+
+  @override
+  Future<void> markHardCopyGiven(String agreementId) async {
+    final a = _agreements[agreementId];
+    if (a != null) _agreements[agreementId] = StaffAgreement(id: a.id, memberName: a.memberName, status: a.status, monthlyFee: a.monthlyFee, emailSentAt: a.emailSentAt, hardCopyGivenAt: DateTime.now(), annexureCount: a.annexureCount);
+  }
+
+  @override
+  Future<List<KycItem>> pendingKyc() async => _kyc.values.toList();
+
+  @override
+  Future<void> verifyKyc(String kycId) async => _kyc.remove(kycId);
 }
