@@ -81,13 +81,13 @@ class AgreementsScreen extends ConsumerWidget {
                                 final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png']);
                                 if (picked.isEmpty) return;
                                 final file = picked.first;
-                                if (file.size > maxAnnexureBytes) {
+                                final Uint8List bytes = await file.readAsBytes();
+                                if (bytes.length > maxAnnexureBytes) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('File is larger than 10 MB. Please upload a smaller scan.')));
                                   }
                                   return;
                                 }
-                                final Uint8List bytes = await file.readAsBytes();
                                 await ref.read(repositoryProvider).uploadAnnexure(a.id, file.name, bytes);
                                 ref.invalidate(staffAgreementsProvider);
                               },
