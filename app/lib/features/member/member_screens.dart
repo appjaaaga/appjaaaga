@@ -227,7 +227,14 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Card(child: ListTile(leading: Icon(Icons.person_add_alt_outlined), title: Text('Invite a visitor'), subtitle: Text('Send a gate pass by WhatsApp'))),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.person_add_alt_outlined),
+            title: const Text('Invite a visitor'),
+            subtitle: const Text('Send a gate pass by WhatsApp'),
+            onTap: () => _inviteVisitor(context),
+          ),
+        ),
         const SectionHeader('Switch view (for testing)'),
         _AreaSwitcher(),
       ]),
@@ -397,6 +404,19 @@ class _AreaSwitcher extends ConsumerWidget {
         context.go(switch (s.first) { AppArea.member => '/', AppArea.admin => '/admin', AppArea.partner => '/partner' });
       },
     );
+  }
+}
+
+/// Opens WhatsApp with a ready-made gate pass message. The member picks the visitor's contact there.
+Future<void> _inviteVisitor(BuildContext context) async {
+  const message = 'Hi, I have invited you to JAAAGA. Please ask at reception for your gate pass when you arrive.';
+  final url = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(message)}');
+  try {
+    await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Please try again.')));
+    }
   }
 }
 
