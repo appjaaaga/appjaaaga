@@ -88,7 +88,11 @@ class InvoicesScreen extends ConsumerWidget {
                 child: ListTile(
                   leading: const Icon(Icons.receipt_long_outlined),
                   title: Text(i.number),
-                  subtitle: Text('${i.period} · due ${dayFmt.format(i.dueDate)}'),
+                  subtitle: Text(
+                    '${i.period} · due ${dayFmt.format(i.dueDate)}'
+                    '${i.status != 'paid' && i.id.isNotEmpty ? ' · tap to pay' : ''}',
+                  ),
+                  onTap: i.status != 'paid' && i.id.isNotEmpty ? () => _payInvoice(context, ref, i.id) : null,
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(inr.format(i.total), style: t.textTheme.titleSmall),
                     const SizedBox(height: 4),
@@ -389,8 +393,13 @@ Future<void> _inviteVisitor(BuildContext context) async {
 Future<void> _payNext(BuildContext context, WidgetRef ref, List<Invoice> list) async {
   final open = list.where((i) => i.status != 'paid' && i.id.isNotEmpty).toList();
   if (open.isEmpty) return;
+  await _payInvoice(context, ref, open.first.id);
+}
+
+/// Opens the Cashfree payment page for one specific invoice.
+Future<void> _payInvoice(BuildContext context, WidgetRef ref, String invoiceId) async {
   try {
-    final url = await ref.read(repositoryProvider).payInvoice(open.first.id);
+    final url = await ref.read(repositoryProvider).payInvoice(invoiceId);
     await launchUrl(url, mode: LaunchMode.externalApplication);
   } catch (_) {
     if (context.mounted) {
