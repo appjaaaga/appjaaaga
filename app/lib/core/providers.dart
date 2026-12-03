@@ -24,6 +24,7 @@ final areaProvider = NotifierProvider<AreaNotifier, AppArea>(AreaNotifier.new);
 final centresProvider = FutureProvider((ref) => ref.watch(repositoryProvider).centres());
 final spacesProvider = FutureProvider.family<List<Space>, String>((ref, id) => ref.watch(repositoryProvider).spaces(id));
 final bookingsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myBookings());
+final todayBookingsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).bookingsOnDay(DateTime.now()));
 final invoicesProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myInvoices());
 final requestsProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myRequests());
 final accountStatusProvider = FutureProvider((ref) => ref.watch(repositoryProvider).myAccountStatus());

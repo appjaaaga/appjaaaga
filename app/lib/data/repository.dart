@@ -12,6 +12,8 @@ abstract class Repository {
   Future<List<Space>> spaces(String centreId);
   Future<void> requestTour(TourRequest req);
   Future<List<Booking>> myBookings();
+  /// Bookings that start on the given local day, across the centres the caller can see (staff only).
+  Future<List<Booking>> bookingsOnDay(DateTime day);
   Future<List<Invoice>> myInvoices();
   Future<Uri> payInvoices(List<String> invoiceIds);
   /// Asks Cashfree for the status of open payment links and records paid ones. Returns how many payments were recorded.
@@ -110,6 +112,29 @@ class SupabaseRepository implements Repository {
       'centre_id': req.centreId,
       'scheduled_at': req.when.toUtc().toIso8601String(),
     });
+  }
+
+  @override
+  Future<List<Booking>> bookingsOnDay(DateTime day) async {
+    final start = DateTime(day.year, day.month, day.day).toUtc();
+    final end = start.add(const Duration(days: 1));
+    final rows = await _db
+        .from('bookings')
+        .select('id, starts_at, ends_at, status, spaces(name), centres(name), profiles(full_name)')
+        .gte('starts_at', start.toIso8601String())
+        .lt('starts_at', end.toIso8601String())
+        .order('starts_at');
+    return rows
+        .map((r) => Booking(
+              id: r['id'] as String,
+              spaceName: r['spaces']?['name'] as String? ?? '',
+              centreName: r['centres']?['name'] as String? ?? '',
+              startsAt: DateTime.parse(r['starts_at'] as String).toLocal(),
+              endsAt: DateTime.parse(r['ends_at'] as String).toLocal(),
+              status: r['status'] as String,
+              memberName: r['profiles']?['full_name'] as String? ?? 'Member',
+            ))
+        .toList();
   }
 
   @override
@@ -327,6 +352,9 @@ class DemoRepository implements Repository {
 
   @override
   Future<void> requestTour(TourRequest req) async {}
+
+  @override
+  Future<List<Booking>> bookingsOnDay(DateTime day) async => const [];
 
   @override
   Future<List<Booking>> myBookings() async {
