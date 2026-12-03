@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/env.dart';
 import '../../core/providers.dart';
 import '../../data/models.dart';
 import '../../widgets/common.dart';
@@ -188,14 +190,7 @@ class ProfileScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-            title: const Text('Member'),
-            subtitle: const Text('Sign-in with phone OTP comes with the live database'),
-            trailing: status == null ? null : StatusPill(status.name),
-          ),
-        ),
+        _SignInCard(status: status?.name),
         const SectionHeader('Membership'),
         const Card(child: ListTile(leading: Icon(Icons.description_outlined), title: Text('My agreement'), subtitle: Text('View and download your signed agreement'))),
         const SizedBox(height: 8),
@@ -205,6 +200,147 @@ class ProfileScreen extends ConsumerWidget {
         const SectionHeader('Switch view (for testing)'),
         _AreaSwitcher(),
       ]),
+    );
+  }
+}
+
+/// Email code sign-in: enter email, get a 6-digit code, enter it.
+class _SignInCard extends ConsumerStatefulWidget {
+  const _SignInCard({this.status});
+  final String? status;
+
+  @override
+  ConsumerState<_SignInCard> createState() => _SignInCardState();
+}
+
+class _SignInCardState extends ConsumerState<_SignInCard> {
+  final _email = TextEditingController();
+  final _code = TextEditingController();
+  bool _codeSent = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _error = 'సరైన ఇమెయిల్ రాయండి');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+      setState(() => _codeSent = true);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verify() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Supabase.instance.client.auth.verifyOTP(
+        email: _email.text.trim(),
+        token: _code.text.trim(),
+        type: OtpType.email,
+      );
+      ref.invalidate(accountStatusProvider);
+    } on AuthException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    await Supabase.instance.client.auth.signOut();
+    ref.invalidate(accountStatusProvider);
+    setState(() {
+      _codeSent = false;
+      _code.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Env.hasSupabase) {
+      return const Card(
+        child: ListTile(
+          leading: CircleAvatar(child: Icon(Icons.person_outline)),
+          title: Text('Member'),
+          subtitle: Text('Live database is not connected in this build'),
+        ),
+      );
+    }
+
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      return Card(
+        child: ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+          title: Text(user.email ?? 'Member'),
+          subtitle: Text(widget.status == null ? 'Signed in' : 'Account: ${widget.status}'),
+          trailing: TextButton(onPressed: _busy ? null : _signOut, child: const Text('Sign out')),
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Sign in', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(_codeSent ? 'ఇమెయిల్ కు వచ్చిన 6 అంకెల కోడ్ రాయండి' : 'మీ ఇమెయిల్ రాయండి, కోడ్ పంపుతాం'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _email,
+              enabled: !_codeSent && !_busy,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+            ),
+            if (_codeSent) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _code,
+                enabled: !_busy,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '6-digit code', border: OutlineInputBorder()),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : (_codeSent ? _verify : _sendCode),
+              child: Text(_codeSent ? 'Verify code' : 'Send code'),
+            ),
+            if (_codeSent)
+              TextButton(
+                onPressed: _busy ? null : () => setState(() => _codeSent = false),
+                child: const Text('Change email'),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
