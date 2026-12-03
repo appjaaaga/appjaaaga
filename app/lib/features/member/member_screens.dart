@@ -242,7 +242,7 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// Email code sign-in: enter email, get a 6-digit code, enter it.
+/// Email link sign-in: enter email, get a sign-in link, tap it in the email.
 class _SignInCard extends ConsumerStatefulWidget {
   const _SignInCard({this.status});
   final String? status;
@@ -253,15 +253,13 @@ class _SignInCard extends ConsumerStatefulWidget {
 
 class _SignInCardState extends ConsumerState<_SignInCard> {
   final _email = TextEditingController();
-  final _code = TextEditingController();
-  bool _codeSent = false;
+  bool _linkSent = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
-    _code.dispose();
     super.dispose();
   }
 
@@ -282,26 +280,7 @@ class _SignInCardState extends ConsumerState<_SignInCard> {
         shouldCreateUser: true,
         emailRedirectTo: 'https://appjaaaga.github.io/appjaaaga/',
       );
-      setState(() => _codeSent = true);
-    } on AuthException catch (e) {
-      setState(() => _error = e.message);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _verify() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await Supabase.instance.client.auth.verifyOTP(
-        email: _email.text.trim(),
-        token: _code.text.trim(),
-        type: OtpType.email,
-      );
-      ref.invalidate(accountStatusProvider);
+      setState(() => _linkSent = true);
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } finally {
@@ -313,8 +292,7 @@ class _SignInCardState extends ConsumerState<_SignInCard> {
     await Supabase.instance.client.auth.signOut();
     ref.invalidate(accountStatusProvider);
     setState(() {
-      _codeSent = false;
-      _code.clear();
+      _linkSent = false;
     });
   }
 
@@ -350,37 +328,25 @@ class _SignInCardState extends ConsumerState<_SignInCard> {
           children: [
             const Text('Sign in', style: TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text(_codeSent ? 'ఇమెయిల్ కు వచ్చిన 6 అంకెల కోడ్ రాయండి' : 'మీ ఇమెయిల్ రాయండి, కోడ్ పంపుతాం'),
+            Text(_linkSent
+                ? 'Check your email and tap the sign-in link. Then reload this page.'
+                : 'Enter your email. We will send you a sign-in link.'),
             const SizedBox(height: 12),
             TextField(
               controller: _email,
-              enabled: !_codeSent && !_busy,
+              enabled: !_linkSent && !_busy,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
             ),
-            if (_codeSent) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _code,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '6-digit code', border: OutlineInputBorder()),
-              ),
-            ],
             if (_error != null) ...[
               const SizedBox(height: 8),
               Text(_error!, style: const TextStyle(color: Colors.red)),
             ],
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: _busy ? null : (_codeSent ? _verify : _sendCode),
-              child: Text(_codeSent ? 'Verify code' : 'Send code'),
+              onPressed: _busy ? null : (_linkSent ? () => setState(() => _linkSent = false) : _sendCode),
+              child: Text(_linkSent ? 'Send again' : 'Send sign-in link'),
             ),
-            if (_codeSent)
-              TextButton(
-                onPressed: _busy ? null : () => setState(() => _codeSent = false),
-                child: const Text('Change email'),
-              ),
           ],
         ),
       ),
