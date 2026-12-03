@@ -22,6 +22,8 @@ Deno.serve(async (req) => {
   }
 
   const evt = JSON.parse(raw);
+  // Log every verified event so the real Cashfree payload can be read in function logs.
+  console.log("cashfree event", evt?.type, raw.slice(0, 4000));
   const link = evt?.data;
   if (evt?.type !== "PAYMENT_LINK_EVENT" || !["PAID", "PARTIALLY_PAID"].includes(link?.link_status)) {
     return new Response("ignored", { status: 200 });
