@@ -45,6 +45,7 @@ class AdminScreen extends ConsumerWidget {
         const SectionHeader('Today'),
         _TodayItem(icon: Icons.directions_walk, title: 'Tours', subtitle: 'Mark done, send a quote from your phone', onTap: () {}),
         _TodayItem(icon: Icons.login, title: 'Check-ins and visitors', subtitle: 'Members, guests and day passes', onTap: () {}),
+        _TodayItem(icon: Icons.event_available_outlined, title: 'Bookings today', subtitle: 'Who is booked into which space', onTap: () => context.go('/admin/bookings')),
         _TodayItem(icon: Icons.support_agent_outlined, title: 'Requests', subtitle: 'Assign and close tickets', onTap: () {}),
         _TodayItem(icon: Icons.payments_outlined, title: 'Collections', subtitle: 'Who to call today about dues', onTap: () {}),
         const SectionHeader('Manage'),

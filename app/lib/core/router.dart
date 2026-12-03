@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../data/models.dart';
 import '../features/admin/admin_screen.dart';
 import '../features/admin/agreements_screen.dart';
+import '../features/admin/today_bookings_screen.dart';
 import '../features/booking/book_screen.dart';
 import '../features/explore/centre_screen.dart';
 import '../features/explore/explore_screen.dart';
@@ -34,6 +35,7 @@ GoRouter buildRouter() => GoRouter(
     ),
     GoRoute(path: '/admin', builder: (_, _) => const AdminScreen()),
     GoRoute(path: '/admin/agreements', builder: (_, _) => const AgreementsScreen()),
+    GoRoute(path: '/admin/bookings', builder: (_, _) => const TodayBookingsScreen()),
     GoRoute(path: '/partner', builder: (_, _) => const PartnerScreen()),
   ],
 );

@@ -89,6 +89,7 @@ class Booking {
     required this.startsAt,
     required this.endsAt,
     required this.status,
+    this.memberName = '',
   });
 
   final String id;
@@ -97,6 +98,8 @@ class Booking {
   final DateTime startsAt;
   final DateTime endsAt;
   final String status;
+  /// Filled for staff views; empty for the member's own bookings.
+  final String memberName;
 }
 
 class Invoice {
