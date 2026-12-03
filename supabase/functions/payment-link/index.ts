@@ -76,5 +76,14 @@ Deno.serve(async (req) => {
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok || !out.link_url) return json({ error: "payment link failed" }, 502);
+
+  // Remember the link so payment-sync can check its status later.
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  await admin.from("payment_links").insert({
+    link_id: linkId,
+    profile_id: profileId,
+    invoice_ids: uniqueIds,
+    amount: Math.round(due * 100) / 100,
+  });
   return json({ link_url: out.link_url });
 });

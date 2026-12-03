@@ -60,6 +60,30 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   final Set<String> _selected = {};
 
   @override
+  void initState() {
+    super.initState();
+    // Check Cashfree quietly when the page opens, so payments show up without a webhook.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshPayments(silent: true));
+  }
+
+  Future<void> _refreshPayments({bool silent = false}) async {
+    try {
+      final recorded = await ref.read(repositoryProvider).syncPayments();
+      if (!mounted) return;
+      ref.invalidate(invoicesProvider);
+      if (!silent) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(recorded > 0 ? 'Payment recorded. Your invoices are updated.' : 'No new payments found yet.'),
+        ));
+      }
+    } catch (_) {
+      if (!silent && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not check payments right now. Please try again.')));
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
@@ -98,6 +122,14 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                   const SizedBox(height: 4),
                   Text('Set up AutoPay so you never miss a due date.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onPrimaryContainer)),
                 ]),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _refreshPayments(),
+                icon: const Icon(Icons.refresh),
+                label: const Text('I have paid, refresh status'),
               ),
             ),
             const SectionHeader('History'),

@@ -14,6 +14,8 @@ abstract class Repository {
   Future<List<Booking>> myBookings();
   Future<List<Invoice>> myInvoices();
   Future<Uri> payInvoices(List<String> invoiceIds);
+  /// Asks Cashfree for the status of open payment links and records paid ones. Returns how many payments were recorded.
+  Future<int> syncPayments();
   /// Books a space and issues an invoice to pay later. Returns the invoice number.
   Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt});
   Future<List<ServiceRequest>> myRequests();
@@ -138,6 +140,12 @@ class SupabaseRepository implements Repository {
       'p_ends': endsAt.toUtc().toIso8601String(),
     });
     return number as String;
+  }
+
+  @override
+  Future<int> syncPayments() async {
+    final res = await _db.functions.invoke('payment-sync');
+    return ((res.data as Map)['updated'] as num?)?.toInt() ?? 0;
   }
 
   @override
@@ -341,6 +349,9 @@ class DemoRepository implements Repository {
 
   @override
   Future<Uri> payInvoices(List<String> invoiceIds) => throw UnsupportedError('Payments need the live backend');
+
+  @override
+  Future<int> syncPayments() async => 0;
 
   @override
   Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt}) => throw UnsupportedError('Booking needs the live backend');
