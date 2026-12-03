@@ -181,6 +181,25 @@ class RequestsScreen extends ConsumerWidget {
   }
 }
 
+String _kycText(AsyncValue<List<MyKycDoc>> async) {
+  if (async.isLoading) return 'Loading…';
+  if (async.hasError) return 'Could not load KYC status';
+  final docs = async.value ?? const [];
+  if (docs.isEmpty) return 'No documents uploaded yet';
+  return docs.map((d) => '${d.docType.toUpperCase()}: ${d.verifiedAt == null ? 'pending check' : 'verified'}').join(' · ');
+}
+
+String _agreementText(AsyncValue<MyAgreement?> async) {
+  if (async.isLoading) return 'Loading…';
+  if (async.hasError) return 'Could not load agreement status';
+  final a = async.value;
+  if (a == null) return 'No agreement yet';
+  final parts = <String>['Status: ${a.status}'];
+  if (a.emailSentAt != null) parts.add('Emailed');
+  if (a.hardCopyGivenAt != null) parts.add('Hard copy given');
+  return parts.join(' · ');
+}
+
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -192,9 +211,21 @@ class ProfileScreen extends ConsumerWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         _SignInCard(status: status?.name),
         const SectionHeader('Membership'),
-        const Card(child: ListTile(leading: Icon(Icons.description_outlined), title: Text('My agreement'), subtitle: Text('View and download your signed agreement'))),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.description_outlined),
+            title: const Text('My agreement'),
+            subtitle: Text(_agreementText(ref.watch(myAgreementProvider))),
+          ),
+        ),
         const SizedBox(height: 8),
-        const Card(child: ListTile(leading: Icon(Icons.verified_user_outlined), title: Text('KYC documents'), subtitle: Text('PAN, Aadhaar, GST'))),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.verified_user_outlined),
+            title: const Text('KYC documents'),
+            subtitle: Text(_kycText(ref.watch(myKycProvider))),
+          ),
+        ),
         const SizedBox(height: 8),
         const Card(child: ListTile(leading: Icon(Icons.person_add_alt_outlined), title: Text('Invite a visitor'), subtitle: Text('Send a gate pass by WhatsApp'))),
         const SectionHeader('Switch view (for testing)'),

@@ -25,6 +25,10 @@ abstract class Repository {
   Future<List<KycItem>> pendingKyc();
   Future<void> verifyKyc(String kycId);
   Future<void> uploadAnnexure(String agreementId, String fileName, Uint8List bytes);
+
+  // Member's own KYC and agreement progress (Profile screen).
+  Future<List<MyKycDoc>> myKyc();
+  Future<MyAgreement?> myAgreement();
 }
 
 class SupabaseRepository implements Repository {
@@ -178,6 +182,34 @@ class SupabaseRepository implements Repository {
   }
 
   @override
+  Future<List<MyKycDoc>> myKyc() async {
+    final rows = await _db.from('kyc_documents').select('doc_type, verified_at').eq('profile_id', _uid!).order('created_at');
+    return rows
+        .map((r) => MyKycDoc(
+              docType: r['doc_type'] as String,
+              verifiedAt: r['verified_at'] == null ? null : DateTime.parse(r['verified_at'] as String).toLocal(),
+            ))
+        .toList();
+  }
+
+  @override
+  Future<MyAgreement?> myAgreement() async {
+    final rows = await _db
+        .from('agreements')
+        .select('status, email_sent_at, hard_copy_given_at')
+        .eq('profile_id', _uid!)
+        .order('created_at', ascending: false)
+        .limit(1);
+    if (rows.isEmpty) return null;
+    final r = rows.first;
+    return MyAgreement(
+      status: r['status'] as String,
+      emailSentAt: r['email_sent_at'] == null ? null : DateTime.parse(r['email_sent_at'] as String).toLocal(),
+      hardCopyGivenAt: r['hard_copy_given_at'] == null ? null : DateTime.parse(r['hard_copy_given_at'] as String).toLocal(),
+    );
+  }
+
+  @override
   Future<List<StaffAgreement>> staffAgreements() async {
     final rows = await _db
         .from('agreements')
@@ -308,6 +340,15 @@ class DemoRepository implements Repository {
 
   @override
   Future<AccountStatus> myAccountStatus() async => AccountStatus.active;
+
+  @override
+  Future<List<MyKycDoc>> myKyc() async => [
+        MyKycDoc(docType: 'pan', verifiedAt: DateTime(2026, 11, 20)),
+        const MyKycDoc(docType: 'aadhaar'),
+      ];
+
+  @override
+  Future<MyAgreement?> myAgreement() async => const MyAgreement(status: 'draft');
 
   final _agreements = <String, StaffAgreement>{
     'demo-a1': StaffAgreement(id: 'demo-a1', memberName: 'Sample Member A', status: 'draft', monthlyFee: 12000),
