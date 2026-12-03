@@ -208,7 +208,8 @@ class SupabaseRepository implements Repository {
 
   @override
   Future<List<KycItem>> pendingKyc() async {
-    final rows = await _db.from('kyc_documents').select('id, doc_type, profiles(full_name)').isFilter('verified_at', null).order('created_at');
+    // kyc_documents has two foreign keys to profiles (member and verifier), so name the member one.
+    final rows = await _db.from('kyc_documents').select('id, doc_type, profiles!kyc_documents_profile_id_fkey(full_name)').isFilter('verified_at', null).order('created_at');
     return rows
         .map((r) => KycItem(
               id: r['id'] as String,
