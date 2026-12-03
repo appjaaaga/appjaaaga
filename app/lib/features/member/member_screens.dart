@@ -238,7 +238,12 @@ class _SignInCardState extends ConsumerState<_SignInCard> {
       _error = null;
     });
     try {
-      await Supabase.instance.client.auth.signInWithOtp(email: email, shouldCreateUser: true);
+      // Pin the return address: the live site lives under /appjaaaga/ on GitHub Pages.
+      await Supabase.instance.client.auth.signInWithOtp(
+        email: email,
+        shouldCreateUser: true,
+        emailRedirectTo: 'https://appjaaaga.github.io/appjaaaga/',
+      );
       setState(() => _codeSent = true);
     } on AuthException catch (e) {
       setState(() => _error = e.message);
