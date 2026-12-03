@@ -1,9 +1,15 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
+const cors = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
+  "access-control-allow-methods": "POST, OPTIONS",
+};
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
@@ -12,30 +18,39 @@ Deno.serve(async (req) => {
   const { data: user, error: userErr } = await db.auth.getUser();
   if (userErr || !user.user) return json({ error: "sign in required" }, 401);
 
-  const { invoice_id } = await req.json().catch(() => ({}));
-  if (typeof invoice_id !== "string") return json({ error: "invoice_id required" }, 400);
+  // Accepts one invoice (invoice_id) or several (invoice_ids) to pay in one link.
+  const body = await req.json().catch(() => ({}));
+  const ids: string[] = Array.isArray(body.invoice_ids)
+    ? body.invoice_ids
+    : typeof body.invoice_id === "string" ? [body.invoice_id] : [];
+  const uniqueIds = [...new Set(ids.filter((x) => typeof x === "string" && x))];
+  if (uniqueIds.length === 0 || uniqueIds.length > 20) return json({ error: "invoice_ids required" }, 400);
 
-  const { data: inv } = await db
+  const { data: invoices } = await db
     .from("invoices")
     .select("id, number, total, amount_paid, profile_id")
-    .eq("id", invoice_id)
-    .maybeSingle();
-  if (!inv) return json({ error: "invoice not found" }, 404);
+    .in("id", uniqueIds);
+  if (!invoices || invoices.length !== uniqueIds.length) return json({ error: "invoice not found" }, 404);
 
-  const due = Number(inv.total) - Number(inv.amount_paid);
+  const profileIds = new Set(invoices.map((i) => i.profile_id));
+  if (profileIds.size !== 1) return json({ error: "invoices must belong to one member" }, 400);
+  const profileId = invoices[0].profile_id;
+
+  const due = invoices.reduce((sum, i) => sum + (Number(i.total) - Number(i.amount_paid)), 0);
   if (!(due > 0)) return json({ error: "nothing due" }, 400);
 
   const { data: profile } = await db
     .from("profiles")
     .select("full_name, phone, email")
-    .eq("id", inv.profile_id)
+    .eq("id", profileId)
     .single();
   if (!profile?.phone) return json({ error: "add a phone number to your profile first" }, 400);
 
   const base = Deno.env.get("CASHFREE_ENV") === "production"
     ? "https://api.cashfree.com/pg"
     : "https://sandbox.cashfree.com/pg";
-  const linkId = `inv${inv.id.replace(/-/g, "").slice(0, 24)}${Date.now().toString(36)}`;
+  const linkId = `inv${invoices[0].id.replace(/-/g, "").slice(0, 20)}${Date.now().toString(36)}`;
+  const numbers = invoices.map((i) => i.number).join(", ");
 
   const res = await fetch(`${base}/links`, {
     method: "POST",
@@ -47,15 +62,15 @@ Deno.serve(async (req) => {
     },
     body: JSON.stringify({
       link_id: linkId,
-      link_amount: due,
+      link_amount: Math.round(due * 100) / 100,
       link_currency: "INR",
-      link_purpose: `JAAAGA invoice ${inv.number}`,
+      link_purpose: `JAAAGA invoice ${numbers}`.slice(0, 200),
       customer_details: {
         customer_name: profile.full_name ?? "JAAAGA member",
         customer_phone: profile.phone,
         customer_email: profile.email ?? undefined,
       },
-      link_notes: { invoice_id: inv.id, profile_id: inv.profile_id },
+      link_notes: { invoice_ids: uniqueIds.join(","), profile_id: profileId },
       link_notify: { send_sms: false, send_email: false },
     }),
   });

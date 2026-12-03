@@ -48,11 +48,19 @@ class BookingsScreen extends ConsumerWidget {
   }
 }
 
-class InvoicesScreen extends ConsumerWidget {
+class InvoicesScreen extends ConsumerStatefulWidget {
   const InvoicesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
+}
+
+class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
+  /// Invoices the member ticked to pay together.
+  final Set<String> _selected = {};
+
+  @override
+  Widget build(BuildContext context) {
     final t = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Invoices and payments')),
@@ -61,6 +69,9 @@ class InvoicesScreen extends ConsumerWidget {
         onRetry: () => ref.invalidate(invoicesProvider),
         data: (list) {
           final due = list.where((i) => i.status != 'paid').fold<double>(0, (s, i) => s + i.total);
+          final selectedTotal = list
+              .where((i) => _selected.contains(i.id))
+              .fold<double>(0, (s, i) => s + i.total);
           return ListView(padding: const EdgeInsets.all(16), children: [
             Card(
               color: t.colorScheme.primaryContainer,
@@ -76,6 +87,14 @@ class InvoicesScreen extends ConsumerWidget {
                     icon: const Icon(Icons.qr_code_2),
                     label: const Text('Pay with UPI'),
                   ),
+                  if (_selected.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonalIcon(
+                      onPressed: () => _payInvoices(context, ref, _selected.toList()),
+                      icon: const Icon(Icons.checklist),
+                      label: Text('Pay ${_selected.length} selected · ${inr.format(selectedTotal)}'),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text('Set up AutoPay so you never miss a due date.', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onPrimaryContainer)),
                 ]),
@@ -86,13 +105,23 @@ class InvoicesScreen extends ConsumerWidget {
               Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
+                  leading: i.status != 'paid' && i.id.isNotEmpty
+                      ? Checkbox(
+                          value: _selected.contains(i.id),
+                          onChanged: (v) => setState(() {
+                            if (v == true) {
+                              _selected.add(i.id);
+                            } else {
+                              _selected.remove(i.id);
+                            }
+                          }),
+                        )
+                      : const Icon(Icons.receipt_long_outlined),
                   title: Text(i.number),
-                  subtitle: Text(
-                    '${i.period} · due ${dayFmt.format(i.dueDate)}'
-                    '${i.status != 'paid' && i.id.isNotEmpty ? ' · tap to pay' : ''}',
-                  ),
-                  onTap: i.status != 'paid' && i.id.isNotEmpty ? () => _payInvoice(context, ref, i.id) : null,
+                  subtitle: Text('${i.period} · due ${dayFmt.format(i.dueDate)}'),
+                  onTap: i.status != 'paid' && i.id.isNotEmpty
+                      ? () => _payInvoices(context, ref, [i.id])
+                      : null,
                   trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                     Text(inr.format(i.total), style: t.textTheme.titleSmall),
                     const SizedBox(height: 4),
@@ -393,13 +422,13 @@ Future<void> _inviteVisitor(BuildContext context) async {
 Future<void> _payNext(BuildContext context, WidgetRef ref, List<Invoice> list) async {
   final open = list.where((i) => i.status != 'paid' && i.id.isNotEmpty).toList();
   if (open.isEmpty) return;
-  await _payInvoice(context, ref, open.first.id);
+  await _payInvoices(context, ref, [open.first.id]);
 }
 
-/// Opens the Cashfree payment page for one specific invoice.
-Future<void> _payInvoice(BuildContext context, WidgetRef ref, String invoiceId) async {
+/// Opens one Cashfree payment page for the given invoices.
+Future<void> _payInvoices(BuildContext context, WidgetRef ref, List<String> invoiceIds) async {
   try {
-    final url = await ref.read(repositoryProvider).payInvoice(invoiceId);
+    final url = await ref.read(repositoryProvider).payInvoices(invoiceIds);
     await launchUrl(url, mode: LaunchMode.externalApplication);
   } catch (_) {
     if (context.mounted) {

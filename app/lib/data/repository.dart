@@ -13,7 +13,7 @@ abstract class Repository {
   Future<void> requestTour(TourRequest req);
   Future<List<Booking>> myBookings();
   Future<List<Invoice>> myInvoices();
-  Future<Uri> payInvoice(String invoiceId);
+  Future<Uri> payInvoices(List<String> invoiceIds);
   /// Books a space and issues an invoice to pay later. Returns the invoice number.
   Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt});
   Future<List<ServiceRequest>> myRequests();
@@ -141,8 +141,8 @@ class SupabaseRepository implements Repository {
   }
 
   @override
-  Future<Uri> payInvoice(String invoiceId) async {
-    final res = await _db.functions.invoke('payment-link', body: {'invoice_id': invoiceId});
+  Future<Uri> payInvoices(List<String> invoiceIds) async {
+    final res = await _db.functions.invoke('payment-link', body: {'invoice_ids': invoiceIds});
     final url = (res.data as Map)['link_url'] as String;
     return Uri.parse(url);
   }
@@ -340,7 +340,7 @@ class DemoRepository implements Repository {
   }
 
   @override
-  Future<Uri> payInvoice(String invoiceId) => throw UnsupportedError('Payments need the live backend');
+  Future<Uri> payInvoices(List<String> invoiceIds) => throw UnsupportedError('Payments need the live backend');
 
   @override
   Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt}) => throw UnsupportedError('Booking needs the live backend');
