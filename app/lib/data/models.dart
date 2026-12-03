@@ -172,6 +172,16 @@ class StaffAgreement {
 }
 
 /// A KYC document waiting for a staff member to check it.
+/// A member with invoices past their due date, for the staff Collections list.
+class OverdueMember {
+  const OverdueMember({required this.memberName, required this.phone, required this.amountDue, required this.daysLate});
+
+  final String memberName;
+  final String phone; // may be empty
+  final double amountDue;
+  final int daysLate;
+}
+
 class KycItem {
   const KycItem({required this.id, required this.memberName, required this.docType});
 

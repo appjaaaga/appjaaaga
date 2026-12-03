@@ -29,6 +29,8 @@ abstract class Repository {
   Future<void> markAgreementEmailed(String agreementId);
   Future<void> markHardCopyGiven(String agreementId);
   Future<List<KycItem>> pendingKyc();
+  /// Members with unpaid invoices past due, worst first (staff only).
+  Future<List<OverdueMember>> overdueMembers();
   Future<void> verifyKyc(String kycId);
   Future<void> uploadAnnexure(String agreementId, String fileName, Uint8List bytes);
 
@@ -284,6 +286,37 @@ class SupabaseRepository implements Repository {
   }
 
   @override
+  Future<List<OverdueMember>> overdueMembers() async {
+    final today = DateTime.now();
+    final todayDay = DateTime(today.year, today.month, today.day);
+    final rows = await _db
+        .from('invoices')
+        .select('profile_id, total, amount_paid, due_date, profiles(full_name, phone)')
+        .inFilter('status', ['issued', 'partially_paid', 'overdue'])
+        .lt('due_date', todayDay.toIso8601String().substring(0, 10));
+    final byMember = <String, ({String name, String phone, double due, int late})>{};
+    for (final r in rows) {
+      final profile = r['profiles'] as Map?;
+      final due = (r['total'] as num).toDouble() - (r['amount_paid'] as num).toDouble();
+      final dueDate = DateTime.parse(r['due_date'] as String);
+      final late = todayDay.difference(DateTime(dueDate.year, dueDate.month, dueDate.day)).inDays;
+      final id = r['profile_id'] as String;
+      final prev = byMember[id];
+      byMember[id] = (
+        name: profile?['full_name'] as String? ?? 'Member',
+        phone: profile?['phone'] as String? ?? '',
+        due: (prev?.due ?? 0) + due,
+        late: prev == null || late > prev.late ? late : prev.late,
+      );
+    }
+    final list = byMember.values
+        .map((m) => OverdueMember(memberName: m.name, phone: m.phone, amountDue: m.due, daysLate: m.late))
+        .toList()
+      ..sort((a, b) => b.daysLate.compareTo(a.daysLate));
+    return list;
+  }
+
+  @override
   Future<List<KycItem>> pendingKyc() async {
     // kyc_documents has two foreign keys to profiles (member and verifier), so name the member one.
     final rows = await _db.from('kyc_documents').select('id, doc_type, profiles!kyc_documents_profile_id_fkey(full_name)').isFilter('verified_at', null).order('created_at');
@@ -430,6 +463,9 @@ class DemoRepository implements Repository {
 
   @override
   Future<List<KycItem>> pendingKyc() async => _kyc.values.toList();
+
+  @override
+  Future<List<OverdueMember>> overdueMembers() async => const [];
 
   @override
   Future<void> verifyKyc(String kycId) async => _kyc.remove(kycId);

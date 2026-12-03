@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers.dart';
+import '../../data/models.dart';
 import '../../widgets/common.dart';
 
 /// HQ admin and centre operator home: the Today board plus the key numbers.
@@ -17,6 +18,7 @@ class AdminScreen extends ConsumerWidget {
     final seats = centres.fold<int>(0, (s, c) => s + c.seatsTotal);
     final free = centres.fold<int>(0, (s, c) => s + c.seatsAvailable);
     final occ = seats == 0 ? 0 : ((seats - free) * 100 / seats).round();
+    final overdue = ref.watch(overdueMembersProvider).value ?? const <OverdueMember>[];
     final wide = MediaQuery.sizeOf(context).width > 900;
 
     return Scaffold(
@@ -37,7 +39,12 @@ class AdminScreen extends ConsumerWidget {
             children: [
               StatTile(label: 'Occupancy', value: '$occ%', note: '${seats - free} of $seats seats', icon: Icons.event_seat_outlined),
               const StatTile(label: 'Tours today', value: '0', note: 'From website and app', icon: Icons.directions_walk),
-              const StatTile(label: 'Dues overdue', value: '₹0', note: '0 members restricted', icon: Icons.warning_amber_outlined),
+              StatTile(
+                label: 'Dues overdue',
+                value: inr.format(overdue.fold<double>(0, (s, m) => s + m.amountDue)),
+                note: '${overdue.length} members past due',
+                icon: Icons.warning_amber_outlined,
+              ),
               const StatTile(label: 'Open requests', value: '0', note: 'All within SLA', icon: Icons.support_agent_outlined),
             ],
           ),
@@ -47,7 +54,7 @@ class AdminScreen extends ConsumerWidget {
         _TodayItem(icon: Icons.login, title: 'Check-ins and visitors', subtitle: 'Members, guests and day passes', onTap: () {}),
         _TodayItem(icon: Icons.event_available_outlined, title: 'Bookings today', subtitle: 'Who is booked into which space', onTap: () => context.go('/admin/bookings')),
         _TodayItem(icon: Icons.support_agent_outlined, title: 'Requests', subtitle: 'Assign and close tickets', onTap: () {}),
-        _TodayItem(icon: Icons.payments_outlined, title: 'Collections', subtitle: 'Who to call today about dues', onTap: () {}),
+        _TodayItem(icon: Icons.payments_outlined, title: 'Collections', subtitle: 'Who to call today about dues', onTap: () => context.go('/admin/collections')),
         const SectionHeader('Manage'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
