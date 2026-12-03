@@ -26,28 +26,45 @@ Deno.serve(async (req) => {
   if (evt?.type !== "PAYMENT_LINK_EVENT" || !["PAID", "PARTIALLY_PAID"].includes(link?.link_status)) {
     return new Response("ignored", { status: 200 });
   }
-  const invoiceId = link.link_notes?.invoice_id;
-  const profileId = link.link_notes?.profile_id;
-  if (!invoiceId || !profileId) return new Response("no invoice reference", { status: 200 });
+  const notes = link.link_notes ?? {};
+  const invoiceIds: string[] = notes.invoice_ids
+    ? String(notes.invoice_ids).split(",").filter(Boolean)
+    : notes.invoice_id ? [notes.invoice_id] : [];
+  const profileId = notes.profile_id;
+  if (invoiceIds.length === 0 || !profileId) return new Response("no invoice reference", { status: 200 });
 
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Amount already recorded for this link (gateway_ref starts with the link id).
   const { data: earlier } = await db
     .from("payments")
     .select("amount")
-    .eq("invoice_id", invoiceId)
-    .eq("gateway", "cashfree");
+    .eq("gateway", "cashfree")
+    .like("gateway_ref", `${link.link_id}:%`);
   const recorded = (earlier ?? []).reduce((sum, p) => sum + Number(p.amount), 0);
-  const newlyPaid = Number(link.link_amount_paid) - recorded;
-  if (!(newlyPaid > 0)) return new Response("already recorded", { status: 200 });
+  let remaining = Number(link.link_amount_paid) - recorded;
+  if (!(remaining > 0)) return new Response("already recorded", { status: 200 });
 
-  const { error } = await db.from("payments").insert({
-    invoice_id: invoiceId,
-    profile_id: profileId,
-    amount: newlyPaid,
-    method: "online",
-    gateway: "cashfree",
-    gateway_ref: `${link.link_id}:${link.link_amount_paid}`,
-  });
-  if (error && error.code !== "23505") return new Response("could not record", { status: 500 });
+  // Spread the money over the invoices, oldest first.
+  const { data: invoices } = await db
+    .from("invoices")
+    .select("id, total, amount_paid")
+    .in("id", invoiceIds)
+    .order("issue_date", { ascending: true });
+  for (const inv of invoices ?? []) {
+    if (remaining <= 0) break;
+    const due = Number(inv.total) - Number(inv.amount_paid);
+    const pay = Math.round(Math.min(due, remaining) * 100) / 100;
+    if (!(pay > 0)) continue;
+    const { error } = await db.from("payments").insert({
+      invoice_id: inv.id,
+      profile_id: profileId,
+      amount: pay,
+      method: "online",
+      gateway: "cashfree",
+      gateway_ref: `${link.link_id}:${link.link_amount_paid}:${inv.id}`,
+    });
+    if (error && error.code !== "23505") return new Response("could not record", { status: 500 });
+    remaining = Math.round((remaining - pay) * 100) / 100;
+  }
   return new Response("ok", { status: 200 });
 });
