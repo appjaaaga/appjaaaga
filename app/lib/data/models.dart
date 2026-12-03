@@ -176,3 +176,20 @@ class KycItem {
   final String memberName;
   final String docType; // pan, aadhaar, gst, coi, other
 }
+
+/// One of the signed-in member's own KYC documents.
+class MyKycDoc {
+  const MyKycDoc({required this.docType, this.verifiedAt});
+
+  final String docType;
+  final DateTime? verifiedAt;
+}
+
+/// The signed-in member's own agreement progress.
+class MyAgreement {
+  const MyAgreement({required this.status, this.emailSentAt, this.hardCopyGivenAt});
+
+  final String status;
+  final DateTime? emailSentAt;
+  final DateTime? hardCopyGivenAt;
+}
