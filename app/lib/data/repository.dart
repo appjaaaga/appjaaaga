@@ -14,6 +14,8 @@ abstract class Repository {
   Future<List<Booking>> myBookings();
   Future<List<Invoice>> myInvoices();
   Future<Uri> payInvoice(String invoiceId);
+  /// Books a space and issues an invoice to pay later. Returns the invoice number.
+  Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt});
   Future<List<ServiceRequest>> myRequests();
   Future<void> raiseRequest(String category, String title, String details);
   Future<AccountStatus> myAccountStatus();
@@ -126,6 +128,16 @@ class SupabaseRepository implements Repository {
               status: r['status'] as String,
             ))
         .toList();
+  }
+
+  @override
+  Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt}) async {
+    final number = await _db.rpc('create_booking_invoice', params: {
+      'p_space': spaceId,
+      'p_starts': startsAt.toUtc().toIso8601String(),
+      'p_ends': endsAt.toUtc().toIso8601String(),
+    });
+    return number as String;
   }
 
   @override
@@ -329,6 +341,9 @@ class DemoRepository implements Repository {
 
   @override
   Future<Uri> payInvoice(String invoiceId) => throw UnsupportedError('Payments need the live backend');
+
+  @override
+  Future<String> bookWithInvoice({required String spaceId, required DateTime startsAt, required DateTime endsAt}) => throw UnsupportedError('Booking needs the live backend');
 
   @override
   Future<List<ServiceRequest>> myRequests() async => List.unmodifiable(_requests);
